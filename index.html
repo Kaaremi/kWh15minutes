@@ -61,4 +61,57 @@
     async function fetchPrices() {
       try {
         const res = await fetch(proxyUrl);
-        const data = await res
+        const data = await res.json();
+
+        const now = new Date();
+        const today = now.toISOString().slice(0, 10);
+        const tomorrow = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
+
+        const filtered = data.filter(entry => {
+          const date = entry.start_time.slice(0, 10);
+          return date === today || date === tomorrow;
+        });
+
+        drawGraph(filtered);
+      } catch (err) {
+        graph.innerHTML = `<p style="color:red;">Virhe ladattaessa hintatietoja: ${err.message}</p>`;
+      }
+    }
+
+    function drawGraph(prices) {
+      graph.innerHTML = '';
+      const maxPrice = Math.max(...prices.map(p => p.value));
+      const barWidth = 100 / prices.length;
+
+      const hourLabels = {};
+      prices.forEach((entry, i) => {
+        const price = entry.value;
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+        bar.style.height = `${(price / maxPrice) * 100}%`;
+        bar.style.backgroundColor =
+          price < 5 ? 'green' : price <= 10 ? 'yellow' : 'red';
+        graph.appendChild(bar);
+
+        const hour = new Date(entry.start_time).getHours();
+        hourLabels[hour] = hourLabels[hour] || [];
+        hourLabels[hour].push(price);
+      });
+
+      const labelRow = document.createElement('div');
+      labelRow.className = 'label';
+      Object.keys(hourLabels).forEach(hour => {
+        const span = document.createElement('span');
+        span.textContent = `T${hour.toString().padStart(2, '0')}`;
+        if (hourLabels[hour].some(p => p > 10)) {
+          span.style.color = 'red';
+        }
+        labelRow.appendChild(span);
+      });
+      graph.appendChild(labelRow);
+    }
+
+    fetchPrices();
+  </script>
+</body>
+</html>
